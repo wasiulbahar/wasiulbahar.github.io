@@ -125,14 +125,52 @@
       shell(); watch(false);
     }).catch(function (e) { if (e.status === 401 || e.status === 403 || e.status === 404) { token = null; signIn("Your token no longer works. Sign in again."); } else document.getElementById("app").replaceChildren(el("p", { class: "err", textContent: "Could not load: " + e.message })); });
   }
-  function save() {
+  // Three-way merge: base = what this page loaded, mine = this page now, theirs = the newest file (saved by the bot,
+  // the weekly job or another tab). Each part takes whichever side changed it; lists merge item by item.
+  var same = function (a, b) { return JSON.stringify(a) === JSON.stringify(b); };
+  function merge3(base, mine, theirs) {
+    var out = {}, clashes = [];
+    Object.keys(Object.assign({}, base, mine, theirs)).forEach(function (k) {
+      var b = base[k], m = mine[k], t = theirs[k];
+      if (same(m, b)) out[k] = t;
+      else if (same(t, b) || same(t, m)) out[k] = m;
+      else if (Array.isArray(b) && Array.isArray(m) && Array.isArray(t)) {
+        var key = function (x) { return JSON.stringify(x); }, bs = b.map(key), ms = m.map(key), list = t.slice(), ls = list.map(key);
+        b.forEach(function (x, i) {   // items I removed (or edited: the old version)
+          if (ms.indexOf(bs[i]) < 0) { var at = ls.indexOf(bs[i]); if (at >= 0) { list.splice(at, 1); ls.splice(at, 1); } else clashes.push(k); }
+        });
+        m.forEach(function (x, i) {   // items I added (or edited: the new version), next to the item before them
+          if (bs.indexOf(ms[i]) >= 0 || ls.indexOf(ms[i]) >= 0) return;
+          var prev = i > 0 ? ls.indexOf(ms[i - 1]) : -1, at = i === 0 ? 0 : prev >= 0 ? prev + 1 : list.length;
+          list.splice(at, 0, x); ls.splice(at, 0, ms[i]);
+        });
+        out[k] = list;
+      } else if (b && m && t && typeof b === "object" && !Array.isArray(b)) { var sub = merge3(b, m, t); out[k] = sub.result; clashes = clashes.concat(sub.clashes); }
+      else { out[k] = t; clashes.push(k); }
+    });
+    Object.keys(out).forEach(function (k) { if (out[k] === undefined) delete out[k]; });
+    return { result: out, clashes: clashes };
+  }
+  function save(retry) {
     var button = document.getElementById("save");
-    button.disabled = true; status("Saving…", "busy");
+    button.disabled = true; status(retry ? "Someone else saved first. Adding your changes on top…" : "Saving…", "busy");
     var bytes = new TextEncoder().encode(JSON.stringify(content, null, 1));
     api("/contents/content.json", { method: "PUT", body: { message: "Desk: update content", content: b64(bytes), sha: sha } }).then(function (r) {
       sha = r.content.sha; saved = JSON.stringify(content); touch(); button.disabled = false;
       savedAt = Date.now(); status("Saved. Publishing…", "busy"); setTimeout(function () { watch(true); }, 8000);
     }).catch(function (e) {
+      if ((e.status === 409 || e.status === 422) && !retry) {   // changed elsewhere: fetch the newest file and re-apply my changes
+        return api("/contents/content.json").then(function (f) {
+          var theirs = JSON.parse(unb64(f.content)), m = merge3(JSON.parse(saved), content, theirs);
+          if (m.clashes.length) {
+            button.disabled = false;
+            status("The bot or another tab changed the same thing you did (" + m.clashes.filter(function (k, i, a) { return a.indexOf(k) === i; }).join(", ") + "). Reload the page, then redo that edit.", "bad");
+            return;
+          }
+          sha = f.sha; content = m.result; ["otd_manual", "otd_hidden", "inbox_done"].forEach(function (k) { content[k] = content[k] || []; });
+          saved = JSON.stringify(theirs); render(); save(true);
+        });
+      }
       button.disabled = false;
       status(e.status === 409 ? "The content changed elsewhere. Reload the page, then redo your edit." : "Not saved: " + e.message, "bad");
     });
@@ -327,7 +365,7 @@
       el("div", { class: "bar" }, [btn("Sign out of this browser", function () { if (dirty() && !confirm("You have unsaved changes. Sign out anyway?")) return; try { localStorage.removeItem("desk-token"); } catch (e) {} location.reload(); }, "warn")])];
   }
 
-  document.getElementById("save").addEventListener("click", save);
+  document.getElementById("save").addEventListener("click", function () { save(); });
   document.getElementById("discard").addEventListener("click", function () { if (confirm("Throw away the changes you have not saved?")) { content = JSON.parse(saved); openItem = null; touch(); render(); } });
   window.addEventListener("beforeunload", function (e) { if (dirty()) { e.preventDefault(); e.returnValue = ""; } });
   if (token) start(); else signIn();
