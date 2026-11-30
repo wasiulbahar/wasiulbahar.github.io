@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boighor bot: privacy · Wasiul Bahar</title>
+<link rel="canonical" href="https://wasiulbahar.com/boighor-privacy.html">
+<meta name="description" content="What @Boighor_official_bot stores, who can see it, and how to delete it.">
+<style>
+  body { font: 17px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1d1d1b; background: #faf8f4; margin: 0 }
+  main { max-width: 680px; margin: 0 auto; padding: 40px 22px 64px }
+  h1 { font-size: 30px; line-height: 1.2; margin: 0 0 6px }
+  h2 { font-size: 19px; margin: 32px 0 8px }
+  p, li { margin: 0 0 10px }
+  ul { padding-left: 22px }
+  .muted { color: #6b6860; font-size: 15px }
+  code { background: #ece8df; padding: 1px 5px; border-radius: 4px; font-size: 15px }
+  a { color: #1f6f5c }
+</style>
+</head>
+<body>
+<main>
+<h1>Boighor bot: privacy</h1>
+<p class="muted">For the Telegram bot <a href="https://t.me/Boighor_official_bot">@Boighor_official_bot</a>. Last updated December 2026.</p>
+
+<p>Boighor turns photos of your books into a catalog. It's a free personal project by Wasiul Bahar, not a company.
+This page says plainly what the bot keeps, who can see it, and how to remove it.</p>
+
+<h2>What is stored</h2>
+<ul>
+  <li><b>Your books' details:</b> title, author, publisher, ISBN, price and the like, plus anything you add (shelf, rating, notes).</li>
+  <li><b>References to your photos.</b> The photos themselves stay in your Telegram chat; Boighor keeps only Telegram's ID for each one.</li>
+  <li><b>Your Gemini key</b>, encrypted. The message you sent it in is deleted from the chat right away.</li>
+  <li><b>Your Telegram chat ID</b>, so your catalog reaches only you. Not your name or phone number.</li>
+</ul>
+<p>Each person's catalog is kept separately on Cloudflare's servers, where the bot runs. Nobody else using the bot can see yours.</p>
+
+<h2>Who else sees your photos</h2>
+<ul>
+  <li><b>Google Gemini</b> reads your photos, using <i>your own</i> Gemini key. Google's terms for that key apply: on Google's free
+    tier, Google may use what you send to improve its products. If that matters to you, don't photograph anything private, or use a
+    paid Gemini key.</li>
+  <li><b>Open Library and Google Books</b> are asked about a book's ISBN to fill in missing details. Only the ISBN is sent.</li>
+  <li><b>Telegram</b> carries the messages and photos, as with any chat.</li>
+</ul>
+<p>Nothing is sold, shared for advertising, or used for anything except your catalog.</p>
+
+<h2>Connecting your PC</h2>
+<p>If you connect Boighor on your PC (<code>/pc</code>), your catalog and photos are copied to that PC. Only a PC you connected with a
+one-time code can read your catalog. <code>/pc</code> → <b>Unlink all PCs</b> stops it at any time.</p>
+
+<h2>Deleting your data</h2>
+<ul>
+  <li><code>/deleteme</code> in the bot deletes your whole catalog and your Gemini key from Boighor at once. It can't be undone.</li>
+  <li>Your photos are still in your Telegram chat; delete them there if you want them gone too.</li>
+  <li>A connected PC keeps its own copy until you delete it there.</li>
+</ul>
+
+<h2>Questions</h2>
+<p>The bot's code is open: <a href="https://github.com/wasiulbahar/boighor">github.com/wasiulbahar/boighor</a>. For questions or problems,
+open an issue there, or get in touch through <a href="https://wasiulbahar.com">wasiulbahar.com</a>.</p>
+</main>
+</body>
+</html>
