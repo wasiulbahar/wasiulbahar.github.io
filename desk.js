@@ -10,45 +10,21 @@
   try { token = localStorage.getItem("desk-token"); } catch (e) {}
 
   // ------------------------------------------------------------ what can be edited
+  // The sections come from sections.json in the repository, shared with the Telegram bot: change a section there and
+  // both follow. Only the special screens (Inbox, Quick add, Settings) live here.
   var F = function (n, l, extra) { return Object.assign({ n: n, l: l }, extra || {}); };
-  var SECTIONS = [
-    { key: "inbox", label: "Inbox", custom: true },
-    { key: "quick", label: "Quick add", custom: true },
-    { key: "stories", label: "Stories", top: true, fixedOrder: true, title: function (i) { return i.title || i.url || "(new story)"; }, sub: function (i) { return [i.category, i.date, i.outlet].filter(Boolean).join(" · "); },
-      hint: "For a story on another site, paste its link and leave the rest empty: the title, date, summary and cover picture are fetched for you. Nutshell Today stories arrive by themselves every Monday. Stories are shown newest first.",
-      fields: [F("url", "Link (empty for Nutshell Today)", { wide: 1 }), F("title", "Title", { wide: 1 }), F("category", "Category", { opts: ["Feature", "Report", "National", "Interview", "Opinion", "Explainer"] }), F("date", "Date, like 4 Nov 2026"), F("outlet", "Outlet"), F("excerpt", "Summary", { area: 1 })] },
-    { key: "press", label: "Press", top: true, title: function (i) { return i.outlet || i.url || "(new press)"; }, sub: function (i) { return i.what; },
-      hint: "Where your photos ran, newest first. Paste the exact page link; the screenshot and the archive copy are made for you.",
-      fields: [F("url", "Link to the page", { wide: 1 }), F("outlet", "Outlet"), F("what", "What ran")] },
-    { key: "journey", label: "Journey", top: true, fixedOrder: true, title: function (i) { return i.title; }, sub: function (i) { return [i.year, i.month, i.track].filter(Boolean).join(" · "); },
-      hint: "Every line on the Journey page and the home page year tabs. A photo makes the line pop out a polaroid.",
-      fields: [F("year", "Year"), F("month", "Month", { opts: MONTHS }), F("track", "Kind", { opts: ["Journalism", "Photography", "Open knowledge", "Event", "Award"] }), F("title", "Title", { wide: 1 }), F("detail", "Detail", { wide: 1 }), F("link", "Link"), F("photo", "Photo", { image: 1 })] },
-    { key: "home_awards", label: "Home: Recognition", title: function (i) { return i.title; }, sub: function (i) { return i.year + " · " + i.line; },
-      fields: [F("year", "Year"), F("title", "Award"), F("line", "One line", { wide: 1 })] },
-    { key: "cv", label: "CV", title: function (i) { return i.role + ", " + i.org; }, sub: function (i) { return [i.group, i.when].filter(Boolean).join(" · "); },
-      hint: "Entries appear under their group, in this order. To start a new group, type a new group name.",
-      fields: [F("group", "Group", { list: "group" }), F("role", "Role or title"), F("org", "Organisation or place"), F("when", "When"), F("what", "What you did", { area: 1 })] },
-    { key: "cv_edu", label: "CV: Education", title: function (i) { return i.role; }, sub: function (i) { return i.org + " · " + i.when; },
-      fields: [F("role", "Degree"), F("org", "Institution"), F("when", "When"), F("what", "Note")] },
-    { key: "cv_skills", label: "CV: Skills", title: function (i) { return i.text; }, fields: [F("text", "Skill")] },
-    { key: "open", label: "Open knowledge", title: function (i) { return i.name; }, sub: function (i) { return i.role; },
-      fields: [F("name", "Project"), F("role", "Your role"), F("url", "Link", { wide: 1 }), F("about", "About", { area: 1 })] },
-    { key: "hire", label: "What I can do", title: function (i) { return i.title; }, sub: function (i) { return i.about; },
-      fields: [F("title", "Service"), F("about", "About", { area: 1 })] },
-    { key: "faq", label: "FAQ", title: function (i) { return i.q; },
-      hint: "Answers may contain links written as HTML. {files} becomes the live number of your Commons files.",
-      fields: [F("q", "Question", { wide: 1 }), F("a", "Answer", { area: 1 })] },
-    { key: "facts", label: "Did you know?", title: function (i) { return i.text; }, fields: [F("text", "Fact", { area: 1 })] },
-    { key: "gallery", label: "Gallery", title: function (i) { return i.title || i.link || "(new photo)"; }, sub: function (i) { return i.place; },
-      hint: "Your best shots, in this order. To add one, paste its Wikimedia Commons file link; the picture is downloaded for you.",
-      fields: [F("link", "Commons file link (for a new photo)", { wide: 1 }), F("title", "Title"), F("place", "Place or date")] },
-    { key: "otd_manual", label: "On this day", custom: true, title: function (i) { return i.title || i.link || "(new photo)"; }, sub: function (i) { return i.date; },
-      fields: [F("date", "Date the photo was taken", { type: "date" }), F("title", "Caption"), F("link", "Commons file link, or any link", { wide: 1 }), F("photo", "Or upload a photo", { image: 1 })] },
-    { key: "tools", label: "Tools", title: function (i) { return i.name; }, sub: function (i) { return i.line; },
-      hint: "Version lines update by themselves from GitHub releases when the repository is filled in.",
-      fields: [F("name", "Name"), F("line", "One line"), F("repo", "GitHub repository, like wasiulbahar/desk-buddy"), F("alt", "Picture description"), F("about", "About", { area: 1 }), F("facts", "Facts, one per line", { lines: 1 }), F("links", "Buttons, one per line: Label | https://link", { pairs: 1 }), F("logo", "Logo file"), F("pic", "Picture file")] },
-    { key: "settings", label: "Settings", custom: true }
-  ];
+  var SECTIONS = [], QUICK = [];
+  var fmt = function (tpl, item) {   // {field}, {a|b} = the first that is filled, {?field:text with %}
+    var out = String(tpl || "").replace(/\{\?(\w+):([^}]*)\}/g, function (m, f, t) { return item[f] ? t.split("%").join(item[f]) : ""; })
+      .replace(/\{([\w|]+)\}/g, function (m, alts) { var v = alts.split("|").map(function (a) { return item[a]; }).filter(function (x) { return x != null && x !== ""; })[0]; return v == null ? "" : String(v); });
+    return out.split(" · ").map(function (x) { return x.trim(); }).filter(Boolean).join(" · ").replace(/^,\s*|,\s*$/g, "");
+  };
+  function useSections(schema) {
+    QUICK = schema.quick || [];
+    SECTIONS = [{ key: "inbox", label: "Inbox", custom: true }, { key: "quick", label: "Quick add", custom: true }].concat(schema.sections.map(function (x) {
+      return Object.assign({}, x, { title: function (i) { return fmt(x.title, i) || x.empty || ""; }, sub: x.sub ? function (i) { return fmt(x.sub, i); } : null });
+    }), [{ key: "settings", label: "Settings", custom: true }]);
+  }
   var byKey = function (k) { return SECTIONS.filter(function (s) { return s.key === k; })[0]; };
 
   // ------------------------------------------------------------ small helpers
@@ -115,7 +91,9 @@
   // ------------------------------------------------------------ load and save
   function start() {
     document.getElementById("app").replaceChildren(el("p", { textContent: "Opening your content…" }));
-    Promise.all([api("/contents/content.json"), readJson("live/on_this_day.json"), readJson("live/inbox.json"), readJson("live/last_run.json")]).then(function (r) {
+    Promise.all([api("/contents/content.json"), readJson("live/on_this_day.json"), readJson("live/inbox.json"), readJson("live/last_run.json"), readJson("sections.json")]).then(function (r) {
+      if (!r[4] || !r[4].sections) throw new Error("sections.json is missing from the repository, so the Desk doesn't know what to show.");
+      useSections(r[4]);
       sha = r[0].sha; saved = JSON.stringify(JSON.parse(unb64(r[0].content))); content = JSON.parse(saved);
       otdAuto = r[1] || {}; inbox = r[2] || []; lastRun = r[3] || {};
       ["otd_manual", "otd_hidden", "inbox_done"].forEach(function (k) { content[k] = content[k] || []; });
@@ -336,16 +314,19 @@
 
   function viewQuick() {
     var d = { kind: "Award", month: MONTHS[new Date().getMonth() + 1], year: String(new Date().getFullYear()) };
-    var fields = [F("kind", "What is it?", { opts: ["Award", "Conference"] }), F("title", "Title"), F("org", "Organisation (award) or city and country (conference)"),
+    var fields = [F("kind", "What is it?", { opts: QUICK.map(function (q) { return q.kind; }) }), F("title", "Title"), F("org", "Organisation (award) or city and country (conference)"),
       F("month", "Month", { opts: MONTHS }), F("year", "Year"), F("link", "Link", { wide: 1 }), F("line", "One line about it", { wide: 1 }), F("photo", "Photo for the polaroid", { image: 1 })];
     var err = el("p", { class: "err" }), fake = { key: "quick" };
-    var add = function () {
+    var add = function () {   // the places each kind goes to are the "quick" rules in sections.json, shared with the bot
       if (!d.title || !d.org || !d.year) { err.textContent = "Fill in the title, the organisation or place, and the year."; return; }
-      var award = d.kind === "Award", line = d.line || "";
-      content.journey.push({ year: d.year, month: d.month || "", track: award ? "Award" : "Event", title: d.title, detail: d.org + (line ? ". " + line : ""), link: d.link || "", photo: d.photo || "" });
-      var group = award ? "Awards and certificates" : "Conferences attended", at = content.cv.map(function (c) { return c.group; }).indexOf(group);
-      content.cv.splice(at < 0 ? content.cv.length : at, 0, { group: group, role: d.title, org: d.org, when: (award ? "" : (d.month ? d.month + " " : "")) + d.year, what: line });
-      if (award) content.home_awards.unshift({ year: d.year, title: d.title, line: d.org + "." });
+      var rule = QUICK.filter(function (q) { return q.kind === d.kind; })[0];
+      if (!rule) { err.textContent = "sections.json has no Quick add rule for " + d.kind + "."; return; }
+      rule.adds.forEach(function (a) {
+        var item = {}; Object.keys(a.item).forEach(function (f) { item[f] = fmt(a.item[f], d); });
+        var list = content[a.key] = content[a.key] || [];
+        var at = a.at === "top" ? 0 : a.at === "group" ? list.map(function (c) { return c.group; }).indexOf(item.group) : list.length;
+        list.splice(at < 0 ? list.length : at, 0, item);
+      });
       touch(); current = "journey"; renderNav(); render();
     };
     return [el("h2", { textContent: "Quick add" }), el("p", { class: "hint", textContent: "Fill this in once. An award goes to the CV, the home Recognition list and the Journey page; a conference goes to the CV and the Journey page. You can fine-tune each copy afterwards." }),
